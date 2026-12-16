@@ -89,6 +89,17 @@ BOARD_USES_METADATA_PARTITION := true
 # Virtual A/B
 AB_OTA_UPDATER := true
 
+AB_OTA_PARTITIONS := \
+    boot \
+    dtbo \
+    vbmeta \
+    product \
+    system \
+    system_ext \
+    vbmeta_system \
+    vbmeta_vendor \
+    vendor
+
 # Verified boot: vendor_boot is read raw by the redirector, no footer
 BOARD_AVB_ENABLE := false
 
