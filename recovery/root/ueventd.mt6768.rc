@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0 AND LicenseRef-Stock-Firmware
+# Copyright (C) 2026 ALBINsRAJ2025
+
+/dev/block/mmcblk0                                         0660   root   system
+/dev/block/mmcblk0boot0                                    0660   root   system
+/dev/block/mmcblk0boot1                                    0660   root   system
+/dev/block/mmcblk0rpmb                                     0660   root   system
+/dev/block/by-name/expdb                                   0640   root   system
+/dev/block/by-name/boot                                    0640   root   system
+/dev/block/by-name/boot_a                                  0640   root   system
+/dev/block/by-name/boot_b                                  0640   root   system
+/dev/block/by-name/vendor_boot                             0640   root   system
+/dev/block/by-name/vendor_boot_a                           0640   root   system
+/dev/block/by-name/vendor_boot_b                           0640   root   system
+/dev/block/by-name/dtbo                                    0640   root   system
+/dev/block/by-name/dtbo_a                                  0640   root   system
+/dev/block/by-name/dtbo_b                                  0640   root   system
+/dev/block/by-name/md1img                                  0640   root   system
+/dev/block/by-name/md1img_a                                0640   root   system
+/dev/block/by-name/md1img_b                                0640   root   system
+/dev/block/by-name/boot_para                               0640   root   system
+/dev/block/by-name/seccfg                                  0660   root   system
+/dev/block/by-name/proinfo                                 0660   root   system
+/dev/block/by-name/nvram                                   0660   root   system
+/dev/block/by-name/para                                    0660   root   system
+/dev/block/by-name/logo                                    0660   root   system
+/dev/block/by-name/frp                                     0660   root   system
+/dev/block/by-name/misc                                    0660   root   system
+/dev/block/by-name/otp                                     0660   root   system
+/dev/block/by-name/md1dsp                                  0660   root   system
+/dev/block/by-name/tee1                                    0660   root   system
+/dev/block/by-name/tee2                                    0660   root   system
+
+/dev/block/sda                                             0660   root   system
+/dev/block/sdb                                             0660   root   system
+
+/dev/mobicore                                              0600   system system
+/dev/mobicore-user                                         0666   system system
+/dev/t-base-tui                                            0666   system system

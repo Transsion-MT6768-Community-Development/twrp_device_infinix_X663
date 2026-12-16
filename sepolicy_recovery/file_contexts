@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0 AND LicenseRef-Stock-Firmware
+# Copyright (C) 2026 ALBINsRAJ2025
+
+# Trustonic TEE devices
+/dev/mobicore             u:object_r:mobicore_device:s0
+/dev/mobicore-user        u:object_r:mobicore_device:s0
+/dev/t-base-tui           u:object_r:mobicore_device:s0
+
+# Trustonic SFS storage
+/persist(/.*)?            u:object_r:x663_persist_file:s0
+
+# GPT block devices used by recovery
+/dev/block/by-name/super      u:object_r:super_block_device:s0
+/dev/block/by-name/boot(_[ab])? u:object_r:boot_block_device:s0
+/dev/block/by-name/misc       u:object_r:misc_block_device:s0
+/dev/block/by-name/metadata   u:object_r:metadata_block_device:s0
+/dev/block/by-name/md_udc     u:object_r:metadata_block_device:s0
+/dev/block/by-name/userdata   u:object_r:userdata_block_device:s0
+/dev/block/by-name/frp        u:object_r:frp_block_device:s0
