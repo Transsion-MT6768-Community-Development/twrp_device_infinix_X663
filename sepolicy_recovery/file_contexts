@@ -9,7 +9,7 @@
 # Trustonic SFS storage
 /persist(/.*)?            u:object_r:x663_persist_file:s0
 
-# GPT block devices used by recovery
+# Block devices
 /dev/block/by-name/super      u:object_r:super_block_device:s0
 /dev/block/by-name/boot(_[ab])? u:object_r:boot_block_device:s0
 /dev/block/by-name/misc       u:object_r:misc_block_device:s0

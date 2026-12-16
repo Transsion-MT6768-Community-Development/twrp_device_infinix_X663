@@ -1,19 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 ALBINsRAJ2025
-# Recovery-only SELinux additions for Infinix Note 11 (X663)
 
-# Trustonic TEE character devices
+# Trustonic TEE devices
 type mobicore_device, dev_type;
 allow recovery mobicore_device:chr_file rw_file_perms;
 
-# Persist partition (Trustonic SFS storage), mounted by init.recovery
+# Persist partition
 type x663_persist_file, file_type;
 allow recovery x663_persist_file:dir rw_dir_perms;
 allow recovery x663_persist_file:dir mounton;
 allow recovery x663_persist_file:file rw_file_perms;
 allow recovery x663_persist_file:lnk_file rw_file_perms;
 
-# Metadata partition carries the metadata-encryption key directory
+# Metadata partition
 allow recovery metadata_file:dir rw_dir_perms;
 allow recovery metadata_file:file rw_file_perms;
 allow recovery metadata_file:lnk_file read;

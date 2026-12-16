@@ -1,10 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 ALBINsRAJ2025
-# BoardConfig.mk - TWRP for Infinix Note 11 (X663)
-# MediaTek MT6768 / Helio G88
-#
-# Lineage keeps its own header-v2 boot.img with normal boot. This tree builds
-# TWRP as a header-v3 vendor_boot ramdisk only.
+# BoardConfig.mk - Infinix Note 11 (X663)
 
 DEVICE_PATH := device/infinix/X663
 
@@ -43,7 +39,7 @@ BOARD_KERNEL_BASE := 0x40078000
 BOARD_KERNEL_PAGESIZE := 2048
 BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2 androidboot.hardware=mt6768
 
-# Recovery ramdisk goes to vendor_boot; the boot partition keeps Lineage
+# Recovery ramdisk
 BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
 BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 67108864
 BOARD_BOOTIMAGE_PARTITION_SIZE := 33554432
@@ -55,12 +51,12 @@ BOARD_MKBOOTIMG_ARGS += --header_version 3
 BOARD_MKBOOTIMG_ARGS += --base $(BOARD_KERNEL_BASE)
 BOARD_MKBOOTIMG_ARGS += --pagesize $(BOARD_KERNEL_PAGESIZE)
 
-# DTBO (flash only)
+# DTBO
 BOARD_KERNEL_SEPARATED_DTBO := true
 BOARD_PREBUILT_DTBOIMAGE := $(DEVICE_PATH)/kernel/dtbo.img
 BOARD_DTBOIMG_PARTITION_SIZE := 8388608
 
-# Kernel: prebuilt, never built into an image here
+# Kernel
 TARGET_KERNEL_VERSION := 4.19
 TARGET_FORCE_PREBUILT_KERNEL := true
 TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/kernel/Image.gz
@@ -100,7 +96,7 @@ AB_OTA_PARTITIONS := \
     vbmeta_vendor \
     vendor
 
-# Verified boot: vendor_boot is read raw by the redirector, no footer
+# Verified boot
 BOARD_AVB_ENABLE := false
 
 # Recovery

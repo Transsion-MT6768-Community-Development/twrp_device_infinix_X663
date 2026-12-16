@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 AND LicenseRef-Stock-Firmware
 # Copyright (C) 2026 ALBINsRAJ2025
-# TWRP init for Infinix Note 11 (X663)
-#
-# Imported by TWRP's init.rc as /init.recovery.${ro.hardware}.rc.
+# init.recovery.mt6768.rc - Infinix Note 11 (X663)
 
 on init
     setprop sys.usb.configfs 1
@@ -19,8 +17,6 @@ on post-fs
 
     exec u:r:recovery:s0 root root -- /system/bin/mtk_plpath_utils
 
-    # Trustonic SFS lives on the persist partition; mount point is local to
-    # recovery so the stock --P1 path stays valid.
     mkdir /persist 0750 root system
     mount ext4 /dev/block/by-name/persist /persist noatime nosuid nodev noauto_da_alloc commit=1 nodelalloc wait
     restorecon_recursive /persist

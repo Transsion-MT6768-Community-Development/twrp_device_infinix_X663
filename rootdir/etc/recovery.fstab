@@ -1,13 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 AND LicenseRef-Stock-Firmware
 # Copyright (C) 2026 ALBINsRAJ2025
-# TWRP recovery fstab - Infinix Note 11 (X663)
-#
-# <device> <mount point> <type> <mount options> <fs_mgr / TWRP flags>
-# TWRP flags live in the last field, comma separated. libfs_mgr reads this same
-# file in recovery (ReadDefaultFstab), so only real fs_mgr flags are used for
-# encryption; TWRP-only flags are ignored by fs_mgr with a warning.
+# recovery.fstab - Infinix Note 11 (X663)
 
-# Dynamic partitions (inside super, active slot)
+# Dynamic partitions
 system              /system_root  ext4  ro  wait,slotselect,logical
 system_ext          /system_ext   ext4  ro  wait,slotselect,logical
 product             /product      ext4  ro  wait,slotselect,logical
@@ -21,10 +16,10 @@ vendor              /vendor       ext4  ro  wait,slotselect,logical
 # Misc
 /dev/block/by-name/misc    /misc    emmc  defaults  defaults
 
-# Metadata encryption key store
+# Metadata
 /dev/block/by-name/md_udc  /metadata  ext4  noatime,nosuid,nodev,discard,noauto_da_alloc,commit=1,nodelalloc  wait,check,formattable
 
-# Userdata (same options and crypto layout as the Lineage fstab)
+# Userdata
 /dev/block/by-name/userdata  /data  f2fs  noatime,nosuid,nodev,discard,noflush_merge,reserve_root=134217,resgid=1065,inlinecrypt,tran_gc  wait,check,quota,fileencryption=aes-256-xts:aes-256-cts:v2,keydirectory=/metadata/vold/metadata_encryption,wipeingui
 
 # Removable storage
