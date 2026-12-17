@@ -8,13 +8,28 @@ system_ext          /system_ext   ext4  ro  wait,slotselect,logical
 product             /product      ext4  ro  wait,slotselect,logical
 vendor              /vendor       ext4  ro  wait,slotselect,logical
 
+# Dynamic partition images
+/dev/block/mapper/system      /system_image      emmc  defaults  defaults,slotselect,backup,flashimg,display="System Image"
+/dev/block/mapper/system_ext  /system_ext_image  emmc  defaults  defaults,slotselect,backup,flashimg,display="System_ext Image"
+/dev/block/mapper/product     /product_image     emmc  defaults  defaults,slotselect,backup,flashimg,display="Product Image"
+/dev/block/mapper/vendor      /vendor_image      emmc  defaults  defaults,slotselect,backup,flashimg,display="Vendor Image"
+
 # Boot images
-/dev/block/by-name/boot    /boot    emmc  defaults  defaults,slotselect,backup,flashimg
-/dev/block/by-name/dtbo    /dtbo    emmc  defaults  defaults,slotselect,backup,flashimg
-/dev/block/by-name/super   /super   emmc  defaults  defaults,flashimg
+/dev/block/by-name/boot         /boot         emmc  defaults  defaults,slotselect,backup,flashimg
+/dev/block/by-name/vendor_boot  /vendor_boot  emmc  defaults  defaults,slotselect,backup,flashimg,display="Vendor Boot"
+/dev/block/by-name/dtbo         /dtbo         emmc  defaults  defaults,slotselect,backup,flashimg,display="DTBO"
+
+# Verified boot images
+/dev/block/by-name/vbmeta         /vbmeta         emmc  defaults  defaults,slotselect,backup,flashimg,display="VBMeta"
+/dev/block/by-name/vbmeta_system  /vbmeta_system  emmc  defaults  defaults,slotselect,backup,flashimg,display="VBMeta System"
+/dev/block/by-name/vbmeta_vendor  /vbmeta_vendor  emmc  defaults  defaults,slotselect,backup,flashimg,display="VBMeta Vendor"
 
 # Misc
 /dev/block/by-name/misc    /misc    emmc  defaults  defaults
+
+# Persist
+/dev/block/by-name/persist  /persist        ext4  noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc  wait,check,backup,display="Persist"
+/dev/block/by-name/persist  /persist_image  emmc  defaults  backup,flashimg,display="Persist Image"
 
 # Metadata
 /dev/block/by-name/md_udc  /metadata  ext4  noatime,nosuid,nodev,discard,noauto_da_alloc,commit=1,nodelalloc  wait,check,formattable
