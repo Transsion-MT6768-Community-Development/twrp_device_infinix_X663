@@ -16,3 +16,13 @@ allow recovery x663_persist_file:lnk_file rw_file_perms;
 allow recovery metadata_file:dir rw_dir_perms;
 allow recovery metadata_file:file rw_file_perms;
 allow recovery metadata_file:lnk_file read;
+
+# TWRP kernel rules
+recovery_only(`
+  allow kernel unlabeled:file rw_file_perms;
+  allow kernel tmpfs:file { read };
+  allow kernel recovery:fd { use };
+  allow kernel adb_data_file:file { read write };
+  allow unlabeled unlabeled:filesystem associate;
+  allow vendor_init rootfs:dir read;
+')
