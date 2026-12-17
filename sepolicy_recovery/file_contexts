@@ -7,7 +7,8 @@
 /dev/t-base-tui           u:object_r:mobicore_device:s0
 
 # Trustonic SFS storage
-/mnt/vendor/persist(/.*)? u:object_r:x663_persist_file:s0
+/persist(/.*)?           u:object_r:x663_persist_file:s0
+/mnt/vendor/persist      u:object_r:x663_persist_file:s0
 
 # Block devices
 /dev/block/by-name/super      u:object_r:super_block_device:s0
