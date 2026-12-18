@@ -29,11 +29,15 @@ for f in /sys/fs/pstore/*; do
     [ -f "$f" ] && cp -f "$f" "$OUT/pstore/${f##*/}" 2>/dev/null
 done
 
-for f in "$OUT"/*; do
-    [ -f "$f" ] && [ ! -s "$f" ] && rm -f "$f" 2>/dev/null
+for f in "$OUT"/* "$OUT"/pstore/*; do
+    [ -f "$f" ] || continue
+    if [ ! -s "$f" ]; then
+        rm -f "$f" 2>/dev/null
+    else
+        chmod 0644 "$f" 2>/dev/null
+    fi
 done
 
 chmod 0755 "$OUT" "$OUT/pstore" 2>/dev/null
-chmod 0644 "$OUT"/* "$OUT"/pstore/* 2>/dev/null
 
 echo "x663 logs: $OUT"
