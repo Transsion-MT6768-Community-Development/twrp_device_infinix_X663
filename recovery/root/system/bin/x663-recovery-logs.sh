@@ -13,6 +13,8 @@ done
 [ -e /dev/socket/logdr ] && [ -x /system/bin/logcat ] && \
     /system/bin/logcat -b all -d > "$OUT/logcat.txt" 2>&1
 
+[ -f /tmp/x663-keystore2.log ] && cp -f /tmp/x663-keystore2.log "$OUT/keystore2-shim.txt" 2>/dev/null
+
 dmesg > "$OUT/dmesg.txt" 2>&1
 getprop > "$OUT/getprop.txt" 2>&1
 cat /proc/cmdline > "$OUT/cmdline.txt" 2>&1
