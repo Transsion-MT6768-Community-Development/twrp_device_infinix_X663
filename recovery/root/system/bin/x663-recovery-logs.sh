@@ -10,6 +10,9 @@ for f in /tmp/recovery.log /tmp/recovery.log.1; do
     [ -f "$f" ] && cp -f "$f" "$OUT/${f##*/}" 2>/dev/null
 done
 
+[ -e /dev/socket/logdr ] && [ -x /system/bin/logcat ] && \
+    /system/bin/logcat -b all -d > "$OUT/logcat.txt" 2>&1
+
 dmesg > "$OUT/dmesg.txt" 2>&1
 getprop > "$OUT/getprop.txt" 2>&1
 cat /proc/cmdline > "$OUT/cmdline.txt" 2>&1

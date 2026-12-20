@@ -114,6 +114,10 @@ TW_INCLUDE_CRYPTO := true
 BOARD_VENDOR_SEPOLICY_DIRS := $(DEVICE_PATH)/sepolicy_recovery
 
 # TWRP
+# Recovery logging
+TWRP_INCLUDE_LOGCAT := true
+TARGET_USES_LOGD := true
+
 # Backlight
 TW_NO_SCREEN_BLANK := true
 TW_BRIGHTNESS_PATH := "/sys/class/leds/lcd-backlight/brightness"
