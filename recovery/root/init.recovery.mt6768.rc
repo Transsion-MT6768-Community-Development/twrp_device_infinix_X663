@@ -118,6 +118,7 @@ on post-fs
     start mobicore
 
 on post-fs-data
+    start health-hal-2-1
     start vendor.keymaster-4-1-trustonic
     start vendor.gatekeeper-1-0
 
