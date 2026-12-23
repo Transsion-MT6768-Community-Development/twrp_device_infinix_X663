@@ -106,7 +106,7 @@ BOARD_AVB_ENABLE := false
 
 # Recovery
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/rootdir/etc/recovery.fstab
-BOARD_RECOVERY_IMAGE_PREPARE = mkdir -p $(TARGET_VENDOR_RAMDISK_OUT) $(TARGET_RECOVERY_ROOT_OUT)/system/system_ext/etc $(TARGET_RECOVERY_ROOT_OUT)/system/system_ext/usr/share && rm -rf $(TARGET_RECOVERY_ROOT_OUT)/system/system_ext/usr/share/vim && cp -f $(TARGET_OUT_SYSTEM_EXT)/etc/vimrc $(TARGET_RECOVERY_ROOT_OUT)/system/system_ext/etc/vimrc && cp -rf $(TARGET_OUT_SYSTEM_EXT)/usr/share/vim $(TARGET_RECOVERY_ROOT_OUT)/system/system_ext/usr/share/vim && printf 'ro.vndk.version=31\nro.adb.secure=0\npersist.sys.usb.config=adb\n' >> $(TARGET_RECOVERY_ROOT_OUT)/prop.default
+BOARD_RECOVERY_IMAGE_PREPARE = mkdir -p $(TARGET_VENDOR_RAMDISK_OUT) $(TARGET_RECOVERY_ROOT_OUT)/system/system_ext/etc $(TARGET_RECOVERY_ROOT_OUT)/system/system_ext/usr/share && rm -rf $(TARGET_RECOVERY_ROOT_OUT)/system/system_ext/usr/share/vim && cp -f $(TARGET_OUT_SYSTEM_EXT)/etc/vimrc $(TARGET_RECOVERY_ROOT_OUT)/system/system_ext/etc/vimrc && cp -rf $(TARGET_OUT_SYSTEM_EXT)/usr/share/vim $(TARGET_RECOVERY_ROOT_OUT)/system/system_ext/usr/share/vim && printf 'ro.vndk.version=31\nro.adb.secure=0\npersist.sys.usb.config=adb\n' >> $(TARGET_RECOVERY_ROOT_OUT)/prop.default && cd $(TARGET_RECOVERY_ROOT_OUT) && find . | sed "s/.\///" | sed "/lib\/modules\//d" > ramdisk-files.txt && find -type f | sed "s/.\/ramdisk-files.sha256sum//" | sed "/lib\/modules/d" | sed "/prop.default/d" | xargs sha256sum > ramdisk-files.sha256sum
 TARGET_OTA_ASSERT_DEVICE := Infinix-X663,X663,X663-GL,x663_h6915
 RECOVERY_SDCARD_ON_DATA := true
 TW_INCLUDE_CRYPTO := true
