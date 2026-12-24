@@ -27,3 +27,4 @@ apply_dir() {
 }
 
 apply_dir "${TOP}/bootable/recovery" "${HERE}/bootable_recovery"
+apply_dir "${TOP}/system/core" "${HERE}/system_core_debuggerd"

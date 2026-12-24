@@ -1,0 +1,12 @@
+diff --git a/debuggerd/Android.bp b/debuggerd/Android.bp
+index 198e4de..2883449 100644
+--- a/debuggerd/Android.bp
++++ b/debuggerd/Android.bp
+@@ -372,6 +372,7 @@ cc_binary {
+     ],
+     defaults: ["debuggerd_defaults"],
+ 
++    recovery_available: true,
+     compile_multilib: "both",
+     multilib: {
+         lib32: {

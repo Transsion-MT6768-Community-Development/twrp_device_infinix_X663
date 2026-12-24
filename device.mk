@@ -15,3 +15,7 @@ PRODUCT_BUILD_SUPER_PARTITION := false
 # Boot control HAL
 PRODUCT_PACKAGES += \
     android.hardware.boot@1.2-impl-x663
+
+# Recovery crash_dump helper
+PRODUCT_PACKAGES += \
+    crash_dump.recovery
