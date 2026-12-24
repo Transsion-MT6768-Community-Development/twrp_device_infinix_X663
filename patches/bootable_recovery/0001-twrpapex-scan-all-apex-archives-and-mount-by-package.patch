@@ -1,0 +1,711 @@
+diff --git a/twrpApex.cpp b/twrpApex.cpp
+index 557283b..6c46dca 100755
+--- a/twrpApex.cpp
++++ b/twrpApex.cpp
+@@ -1,194 +1,547 @@
+ #include "twrpApex.hpp"
+-#include "twrp-functions.hpp"
+-#include "common.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cerrno>
++#include <cstdint>
++#include <cstring>
++#include <string.h>
++#include <utility>
+ 
+ namespace fs = std::filesystem;
+ 
+-bool twrpApex::loadApexImages() {
+-	std::vector<std::string> apexFiles;
+-	std::vector<std::string> checkApexFlatFiles;
+-#ifdef TW_ADDITIONAL_APEX_FILES
+-	char* additionalFiles = strdup(EXPAND(TW_ADDITIONAL_APEX_FILES));
+-	char* additionalApexFiles = std::strtok(additionalFiles, " ");
+-#endif
++namespace {
+ 
+-	apexFiles.push_back(APEX_DIR "/com.android.apex.cts.shim.apex");
+-	apexFiles.push_back(APEX_DIR "/com.google.android.tzdata2.apex");
+-	apexFiles.push_back(APEX_DIR "/com.android.tzdata.apex");
+-	apexFiles.push_back(APEX_DIR "/com.android.art.release.apex");
+-	apexFiles.push_back(APEX_DIR "/com.google.android.media.swcodec.apex");
+-	apexFiles.push_back(APEX_DIR "/com.android.media.swcodec.apex");
++constexpr const char* kApexPayload = APEX_PAYLOAD;
++constexpr const char* kApexManifest = "apex_manifest.pb";
++constexpr const char* kOriginalApex = "original_apex";
++constexpr unsigned int kLoopMajor = 7;
+ 
+-#ifdef TW_ADDITIONAL_APEX_FILES
+-	while(additionalApexFiles) {
+-		std::stringstream apexFile;
+-		apexFile << APEX_DIR << "/" << additionalApexFiles;
+-		apexFiles.push_back(apexFile.str());
+-		additionalApexFiles = std::strtok(nullptr, " ");
+-	}
+-#endif
++struct ApexMount {
++	std::string loop_device;
++	std::string mount_point;
++	bool created_loop_node;
++	bool created_mount_dir;
++};
+ 
+-	if (access(APEX_DIR, F_OK) != 0) {
+-		LOGERR("Unable to open %s\n", APEX_DIR);
++// PartitionManager creates a twrpApex object per operation, so keep the
++// mounted state at file scope for Unmount() to find it.
++std::vector<ApexMount> g_apex_mounts;
++bool g_apex_flattened_mounted = false;
++bool g_apex_base_created = false;
++
++bool LetDirectoryExist(const std::string& path, bool* created) {
++	struct stat st;
++	if (lstat(path.c_str(), &st) == 0) {
++		if (!S_ISDIR(st.st_mode)) {
++			LOGERR("Apex path %s exists and is not a directory\n", path.c_str());
++			return false;
++		}
++		if (created)
++			*created = false;
++		return true;
++	}
++	if (errno != ENOENT) {
++		LOGERR("Unable to stat apex directory %s: %s\n", path.c_str(), strerror(errno));
+ 		return false;
+ 	}
+-	for (const auto& entry : fs::directory_iterator(APEX_DIR)) {
+-	   if (entry.is_regular_file()) {
+-		   checkApexFlatFiles.push_back(entry.path().string());
+-	   }
++	if (mkdir(path.c_str(), 0755) != 0) {
++		LOGERR("Unable to create apex directory %s: %s\n", path.c_str(), strerror(errno));
++		return false;
+ 	}
++	if (created)
++		*created = true;
++	return true;
++}
+ 
+-	if (checkApexFlatFiles.size() == 0) {
+-		// flattened apex directory
+-		LOGINFO("Bind mounting flattened apex directory\n");
+-		if (mount(APEX_DIR, APEX_BASE, "", MS_BIND, NULL) < 0) {
+-			LOGERR("Unable to bind mount flattened apex directory\n");
++bool ReadVarint(const uint8_t* data, size_t size, size_t* pos, uint64_t* value) {
++	uint64_t result = 0;
++	unsigned int shift = 0;
++	for (int i = 0; i < 10; i++) {
++		if (*pos >= size)
+ 			return false;
++		uint8_t byte = data[(*pos)++];
++		if (shift == 63 && (byte & 0x7e) != 0)
++			return false;
++		result |= static_cast<uint64_t>(byte & 0x7f) << shift;
++		if ((byte & 0x80) == 0) {
++			*value = result;
++			return true;
+ 		}
+-		android::base::SetProperty("twrp.apex.flattened", "true");
+-		return true;
++		shift += 7;
+ 	}
+-	if (!mountApexOnLoopbackDevices(apexFiles)) {
+-		LOGERR("Unable to create loop devices to mount apex files\n");
++	return false;
++}
++
++bool ValidApexPackageName(const std::string& name) {
++	if (name.empty() || name.size() > 255 || name == "." || name == "..")
+ 		return false;
++	for (unsigned char c : name) {
++		if (!(std::isalnum(c) || c == '.' || c == '_' || c == '-'))
++			return false;
+ 	}
+-
+ 	return true;
+ }
+ 
+-std::string twrpApex::unzipImage(std::string file) {
+-	ZipArchiveHandle handle;
+-	int32_t ret = OpenArchive(file.c_str(), &handle);
+-	if (ret != 0) {
+-		LOGINFO("unable to open zip archive %s. Reason: %s\n", file.c_str(), strerror(errno));
+-		return std::string();
+-	}
+-
+-	ZipEntry entry;
+-	std::string zip_string(APEX_PAYLOAD);
+-	ret = FindEntry(handle, zip_string, &entry);
+-	if (ret != 0) {
+-		LOGERR("unable to find %s in zip\n", APEX_PAYLOAD);
+-		CloseArchive(handle);
+-		return std::string();
+-	}
+-
+-	std::string baseFile = basename(file.c_str());
+-	std::string path("/tmp/");
+-	path = path + baseFile;
+-	int fd = open(path.c_str(), O_WRONLY|O_CREAT|O_TRUNC, 0666);
+-	ret = ExtractEntryToFile(handle, &entry, fd);
+-	if (ret != 0) {
+-		LOGERR("unable to extract %s\n", path.c_str());
+-		close(fd);
+-		CloseArchive(handle);
+-		return std::string();
++bool ParseApexManifestPackage(const uint8_t* data, size_t size, std::string* package) {
++	size_t pos = 0;
++	bool found = false;
++	while (pos < size) {
++		uint64_t key;
++		if (!ReadVarint(data, size, &pos, &key))
++			return false;
++		uint64_t field = key >> 3;
++		uint32_t wire_type = key & 7;
++		if (field == 0)
++			return false;
++		switch (wire_type) {
++			case 0: {
++				uint64_t ignored;
++				if (!ReadVarint(data, size, &pos, &ignored))
++					return false;
++				break;
++			}
++			case 1:
++				if (size - pos < 8)
++					return false;
++				pos += 8;
++				break;
++			case 2: {
++				uint64_t length;
++				if (!ReadVarint(data, size, &pos, &length) || length > size - pos)
++					return false;
++				if (field == 1) {
++					if (found)
++						return false;
++					std::string candidate(reinterpret_cast<const char*>(data + pos),
++							static_cast<size_t>(length));
++					if (!ValidApexPackageName(candidate))
++						return false;
++					*package = std::move(candidate);
++					found = true;
++				}
++				pos += static_cast<size_t>(length);
++				break;
++			}
++			case 5:
++				if (size - pos < 4)
++					return false;
++				pos += 4;
++				break;
++			default:
++				return false;
++		}
+ 	}
++	return found;
++}
+ 
+-	CloseArchive(handle);
+-	close(fd);
+-	return path;
++bool ReadApexPackageName(ZipArchiveHandle archive, std::string* package) {
++	ZipEntry64 entry;
++	int32_t rc = FindEntry(archive, kApexManifest, &entry);
++	if (rc != 0) {
++		LOGERR("Unable to find %s: %s\n", kApexManifest, ErrorCodeString(rc));
++		return false;
++	}
++	if (entry.uncompressed_length == 0 || entry.uncompressed_length > 64 * 1024) {
++		LOGERR("Invalid %s size: %llu\n", kApexManifest,
++				static_cast<unsigned long long>(entry.uncompressed_length));
++		return false;
++	}
++	std::vector<uint8_t> data(static_cast<size_t>(entry.uncompressed_length));
++	rc = ExtractToMemory(archive, &entry, data.data(), data.size());
++	if (rc != 0) {
++		LOGERR("Unable to read %s: %s\n", kApexManifest, ErrorCodeString(rc));
++		return false;
++	}
++	if (!ParseApexManifestPackage(data.data(), data.size(), package)) {
++		LOGERR("Unable to parse package name from %s\n", kApexManifest);
++		return false;
++	}
++	return true;
+ }
+ 
+-bool twrpApex::mountApexOnLoopbackDevices(std::vector<std::string> apexFiles) {
+-	int fd = open(LOOP_CONTROL, O_RDWR | O_CLOEXEC);
++bool ExtractZipEntryToTempFile(ZipArchiveHandle archive, const char* entry_name,
++		std::string* path) {
++	ZipEntry64 entry;
++	int32_t rc = FindEntry(archive, entry_name, &entry);
++	if (rc != 0) {
++		LOGERR("Unable to find %s in archive: %s\n", entry_name, ErrorCodeString(rc));
++		return false;
++	}
++	char temp_path[] = "/tmp/twrp-apex-XXXXXX";
++	int fd = mkstemp(temp_path);
+ 	if (fd < 0) {
+-		LOGERR("Unable to open %s device. Reason: %s\n", LOOP_CONTROL, strerror(errno));
++		LOGERR("Unable to create temporary apex file: %s\n", strerror(errno));
++		return false;
++	}
++	fcntl(fd, F_SETFD, FD_CLOEXEC);
++	*path = temp_path;
++	rc = ExtractEntryToFile(archive, &entry, fd);
++	int close_rc = close(fd);
++	if (rc != 0) {
++		LOGERR("Unable to extract %s: %s\n", entry_name, ErrorCodeString(rc));
++		unlink(path->c_str());
++		path->clear();
++		return false;
++	}
++	if (close_rc != 0) {
++		LOGERR("Unable to close temporary apex file %s: %s\n", path->c_str(), strerror(errno));
++		unlink(path->c_str());
++		path->clear();
+ 		return false;
+ 	}
++	return true;
++}
+ 
+-	size_t device_no = 0;
+-	for (auto&& apexFile:apexFiles) {
+-		int num = ioctl(fd, LOOP_CTL_GET_FREE);
+-		std::string loop_device = LOOP_BLOCK_DEVICE_DIR;
+-		loop_device = loop_device + "loop" + std::to_string(num);
+-		if (!TWFunc::Path_Exists(loop_device)) {
+-			int ret = mknod(loop_device.c_str(), S_IFBLK | S_IRUSR | S_IWUSR , makedev(7, device_no));
+-			if (ret != 0) {
+-				LOGERR("Unable to create loop device: %s\n", loop_device.c_str());
+-				return false;
+-			}
+-		}
+-		std::string fileToMount = unzipImage(apexFile);
+-		if (fileToMount.empty()) {
+-			LOGINFO("Skipping non-existent apex file: %s\n", apexFile.c_str());
+-			continue;
+-		}
+-		bool load_result = loadApexImage(fileToMount, device_no);
+-		if (!load_result) {
++bool ExtractApexPayload(const std::string& archive_path, std::string* package,
++		std::string* payload_path) {
++	ZipArchiveHandle archive = nullptr;
++	int32_t rc = OpenArchive(archive_path.c_str(), &archive);
++	if (rc != 0) {
++		LOGERR("Unable to open apex archive %s: %s\n", archive_path.c_str(),
++				ErrorCodeString(rc));
++		return false;
++	}
++	if (!ReadApexPackageName(archive, package)) {
++		CloseArchive(archive);
++		return false;
++	}
++	ZipEntry64 direct_entry;
++	if (FindEntry(archive, kApexPayload, &direct_entry) == 0) {
++		bool ok = ExtractZipEntryToTempFile(archive, kApexPayload, payload_path);
++		CloseArchive(archive);
++		return ok;
++	}
++
++	std::string nested_path;
++	if (!ExtractZipEntryToTempFile(archive, kOriginalApex, &nested_path)) {
++		CloseArchive(archive);
++		return false;
++	}
++	CloseArchive(archive);
++
++	ZipArchiveHandle nested = nullptr;
++	rc = OpenArchive(nested_path.c_str(), &nested);
++	if (rc != 0) {
++		LOGERR("Unable to open %s from %s: %s\n", kOriginalApex, archive_path.c_str(),
++				ErrorCodeString(rc));
++		unlink(nested_path.c_str());
++		return false;
++	}
++	std::string nested_package;
++	bool nested_ok = ReadApexPackageName(nested, &nested_package);
++	if (nested_ok && nested_package != *package) {
++		LOGERR("Nested apex package %s does not match %s in %s\n",
++				nested_package.c_str(), package->c_str(), archive_path.c_str());
++		nested_ok = false;
++	}
++	bool ok = false;
++	if (nested_ok)
++		ok = ExtractZipEntryToTempFile(nested, kApexPayload, payload_path);
++	CloseArchive(nested);
++	unlink(nested_path.c_str());
++	return ok;
++}
++
++bool EnsureLoopNode(int loop_number, std::string* loop_device, bool* created_node) {
++	if (loop_number < 0) {
++		LOGERR("Invalid loop device number %d\n", loop_number);
++		return false;
++	}
++	*loop_device = std::string(LOOP_BLOCK_DEVICE_DIR) + "loop" + std::to_string(loop_number);
++	struct stat st;
++	if (lstat(loop_device->c_str(), &st) == 0) {
++		if (!S_ISBLK(st.st_mode) || major(st.st_rdev) != kLoopMajor ||
++				minor(st.st_rdev) != static_cast<unsigned int>(loop_number)) {
++			LOGERR("Loop node %s has unexpected device type or number\n", loop_device->c_str());
+ 			return false;
+ 		}
+-		device_no++;
++		*created_node = false;
++		return true;
+ 	}
++	if (errno != ENOENT) {
++		LOGERR("Unable to stat loop device %s: %s\n", loop_device->c_str(), strerror(errno));
++		return false;
++	}
++	if (mknod(loop_device->c_str(), S_IFBLK | 0600,
++			makedev(kLoopMajor, static_cast<unsigned int>(loop_number))) != 0) {
++		LOGERR("Unable to create loop device %s: %s\n", loop_device->c_str(), strerror(errno));
++		return false;
++	}
++	*created_node = true;
+ 	return true;
+ }
+ 
+-bool twrpApex::loadApexImage(std::string fileToMount, size_t loop_device_number) {
+-	struct loop_info64 info;
++void ClearLoopDevice(const std::string& loop_device, bool created_node) {
++	int fd = open(loop_device.c_str(), O_RDWR | O_CLOEXEC);
++	if (fd >= 0) {
++		if (ioctl(fd, LOOP_CLR_FD, 0) != 0 && errno != ENXIO)
++			LOGERR("Unable to clear loop device %s: %s\n", loop_device.c_str(),
++					strerror(errno));
++		close(fd);
++	} else if (errno != ENOENT) {
++		LOGERR("Unable to open loop device %s: %s\n", loop_device.c_str(), strerror(errno));
++	}
++	if (created_node)
++		unlink(loop_device.c_str());
++}
+ 
+-	int fd = open(fileToMount.c_str(), O_RDONLY | O_CLOEXEC);
+-	if (fd < 0) {
+-		LOGERR("unable to open apex file: %s. Reason: %s\n", fileToMount.c_str(), strerror(errno));
++bool LoadApexImage(const std::string& payload_path, const std::string& package,
++		int loop_number, ApexMount* result) {
++	std::string loop_device;
++	bool created_node = false;
++	if (!EnsureLoopNode(loop_number, &loop_device, &created_node))
+ 		return false;
+-	}
+ 
+-	std::string loop_device = "/dev/block/loop" + std::to_string(loop_device_number);
+-	int loop_fd = open(loop_device.c_str(), O_RDONLY);
++	int loop_fd = open(loop_device.c_str(), O_RDWR | O_CLOEXEC);
+ 	if (loop_fd < 0) {
+-		LOGERR("unable to open loop device: %s\n", loop_device.c_str());
+-		close(fd);
++		LOGERR("Unable to open loop device %s: %s\n", loop_device.c_str(), strerror(errno));
++		if (created_node)
++			unlink(loop_device.c_str());
+ 		return false;
+ 	}
+-
+-	if (ioctl(loop_fd, LOOP_SET_FD, fd) < 0) {
+-		LOGERR("failed to mount %s to loop device %s. Reason: %s\n", fileToMount.c_str(), loop_device.c_str(), 
+-			strerror(errno));
+-		close(fd);
++	int backing_fd = open(payload_path.c_str(), O_RDONLY | O_CLOEXEC);
++	if (backing_fd < 0) {
++		LOGERR("Unable to open apex payload %s: %s\n", payload_path.c_str(), strerror(errno));
++		close(loop_fd);
++		if (created_node)
++			unlink(loop_device.c_str());
++		return false;
++	}
++	struct stat st;
++	if (fstat(backing_fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
++		LOGERR("Invalid apex payload %s\n", payload_path.c_str());
++		close(backing_fd);
+ 		close(loop_fd);
++		if (created_node)
++			unlink(loop_device.c_str());
+ 		return false;
+ 	}
+ 
+-	close(fd);
++	bool loop_bound = false;
++	bool loop_ready = false;
++	if (ioctl(loop_fd, LOOP_SET_FD, backing_fd) != 0) {
++		LOGERR("Unable to attach %s to %s: %s\n", payload_path.c_str(),
++				loop_device.c_str(), strerror(errno));
++	} else {
++		loop_bound = true;
++		struct loop_info64 info;
++		memset(&info, 0, sizeof(info));
++		strlcpy(reinterpret_cast<char*>(info.lo_crypt_name), "twrpApex", LO_NAME_SIZE);
++		info.lo_sizelimit = static_cast<uint64_t>(st.st_size);
++		if (ioctl(loop_fd, LOOP_SET_STATUS64, &info) != 0) {
++			LOGERR("Unable to configure loop device %s: %s\n", loop_device.c_str(),
++					strerror(errno));
++		} else if (ioctl(loop_fd, BLKFLSBUF, 0) != 0) {
++			LOGERR("Unable to flush loop device %s: %s\n", loop_device.c_str(),
++					strerror(errno));
++		} else {
++			loop_ready = true;
++			if (ioctl(loop_fd, LOOP_SET_BLOCK_SIZE, 4096) != 0)
++				LOGINFO("Failed to set loop block size on %s\n", loop_device.c_str());
++		}
++	}
++	close(backing_fd);
++	close(loop_fd);
+ 
+-	memset(&info, 0, sizeof(struct loop_info64));
+-	strlcpy((char*)info.lo_crypt_name, "twrpApex", LO_NAME_SIZE);
+-	off_t apex_size = lseek(fd, 0, SEEK_END);
+-	info.lo_sizelimit = apex_size;
+-	if (ioctl(loop_fd, LOOP_SET_STATUS64, &info)) {
+-		LOGERR("failed to mount loop: %s: %s\n", fileToMount.c_str(), strerror(errno));
+-		close(loop_fd);
++	if (!loop_ready) {
++		if (loop_bound)
++			ClearLoopDevice(loop_device, created_node);
++		else if (created_node)
++			unlink(loop_device.c_str());
+ 		return false;
+ 	}
+-	if (ioctl(loop_fd, BLKFLSBUF, 0) == -1) {
+-		LOGERR("Unable to flush loop device buffers\n");
++
++	std::string mount_point = std::string(APEX_BASE) + package;
++	bool created_dir = false;
++	if (!LetDirectoryExist(mount_point, &created_dir)) {
++		ClearLoopDevice(loop_device, created_node);
+ 		return false;
+ 	}
+-	if (ioctl(loop_fd, LOOP_SET_BLOCK_SIZE, 4096) == -1) {
+-		LOGINFO("Failed to set DIRECT_IO buffer size\n");
++	if (mount(loop_device.c_str(), mount_point.c_str(), "ext4", MS_RDONLY, nullptr) != 0) {
++		LOGERR("Unable to mount apex %s on %s: %s\n", loop_device.c_str(),
++				mount_point.c_str(), strerror(errno));
++		if (created_dir)
++			rmdir(mount_point.c_str());
++		ClearLoopDevice(loop_device, created_node);
++		return false;
+ 	}
+-	close(loop_fd);
+ 
+-	std::string bind_mount(APEX_BASE);
+-	std::string apex_cleaned_mount = fileToMount;
+-	apex_cleaned_mount = std::regex_replace(apex_cleaned_mount, std::regex("\\.apex"), "");
++	result->loop_device = loop_device;
++	result->mount_point = mount_point;
++	result->created_loop_node = created_node;
++	result->created_mount_dir = created_dir;
++	return true;
++}
++
++}  // namespace
+ 
+-	bind_mount = bind_mount + basename(apex_cleaned_mount.c_str());
++bool twrpApex::loadApexImages() {
++	if (!g_apex_mounts.empty() || g_apex_flattened_mounted)
++		Unmount();
+ 
+-	int ret = mkdir(bind_mount.c_str(), 0666);
+-	if (ret != 0) {
+-		LOGERR("Unable to create bind mount directory: %s\n", bind_mount.c_str());
++	if (access(APEX_DIR, R_OK | X_OK) != 0) {
++		LOGERR("Unable to open %s: %s\n", APEX_DIR, strerror(errno));
+ 		return false;
+ 	}
+ 
+-	ret = mount(loop_device.c_str(), bind_mount.c_str(), "ext4", MS_RDONLY, nullptr);
+-	if (ret != 0) {
+-		LOGERR("unable to mount loop device %s to %s. Reason: %s\n", loop_device.c_str(), bind_mount.c_str(), strerror(errno));
++	std::vector<std::string> apex_files;
++	std::error_code ec;
++	fs::directory_iterator it(APEX_DIR, ec);
++	if (ec) {
++		LOGERR("Unable to scan %s: %s\n", APEX_DIR, ec.message().c_str());
+ 		return false;
+ 	}
++	const fs::directory_iterator end;
++	while (it != end) {
++		const auto& entry = *it;
++		std::error_code type_ec;
++		if (entry.is_regular_file(type_ec) && !type_ec)
++			apex_files.push_back(entry.path().string());
++		it.increment(ec);
++		if (ec) {
++			LOGERR("Unable to scan %s: %s\n", APEX_DIR, ec.message().c_str());
++			return false;
++		}
++	}
+ 
++	if (apex_files.empty()) {
++		// flattened apex directory
++		LOGINFO("Bind mounting flattened apex directory\n");
++		bool created_dir = false;
++		if (!LetDirectoryExist(APEX_BASE, &created_dir))
++			return false;
++		if (created_dir)
++			g_apex_base_created = true;
++		if (mount(APEX_DIR, APEX_BASE, "", MS_BIND, nullptr) != 0) {
++			LOGERR("Unable to bind mount flattened apex directory: %s\n", strerror(errno));
++			Unmount();
++			return false;
++		}
++		g_apex_flattened_mounted = true;
++		android::base::SetProperty("twrp.apex.flattened", "true");
++		return true;
++	}
++
++	std::sort(apex_files.begin(), apex_files.end());
++	int loop_control_fd = open(LOOP_CONTROL, O_RDWR | O_CLOEXEC);
++	if (loop_control_fd < 0) {
++		LOGERR("Unable to open %s device. Reason: %s\n", LOOP_CONTROL, strerror(errno));
++		return false;
++	}
++	bool created_base = false;
++	if (!LetDirectoryExist(APEX_BASE, &created_base)) {
++		close(loop_control_fd);
++		return false;
++	}
++	if (created_base)
++		g_apex_base_created = true;
++
++	bool success = true;
++	for (const auto& apex_file : apex_files) {
++		std::string package;
++		std::string payload_path;
++		if (!ExtractApexPayload(apex_file, &package, &payload_path)) {
++			LOGERR("Unable to extract apex image from %s\n", apex_file.c_str());
++			success = false;
++			break;
++		}
++		int loop_number = ioctl(loop_control_fd, LOOP_CTL_GET_FREE);
++		if (loop_number < 0) {
++			LOGERR("Unable to allocate loop device for %s: %s\n", apex_file.c_str(),
++					strerror(errno));
++			unlink(payload_path.c_str());
++			success = false;
++			break;
++		}
++		std::string mount_point = std::string(APEX_BASE) + package;
++		bool duplicate = false;
++		for (const auto& mounted : g_apex_mounts) {
++			if (mounted.mount_point == mount_point) {
++				duplicate = true;
++				break;
++			}
++		}
++		if (duplicate) {
++			LOGERR("Duplicate apex package %s in %s\n", package.c_str(), apex_file.c_str());
++			unlink(payload_path.c_str());
++			success = false;
++			break;
++		}
++		ApexMount mount_info;
++		bool loaded = LoadApexImage(payload_path, package, loop_number, &mount_info);
++		unlink(payload_path.c_str());
++		if (!loaded) {
++			LOGERR("Unable to mount apex %s as %s\n", apex_file.c_str(), package.c_str());
++			success = false;
++			break;
++		}
++		LOGINFO("Mounted apex %s at %s on %s\n", apex_file.c_str(),
++				mount_info.mount_point.c_str(), mount_info.loop_device.c_str());
++		g_apex_mounts.push_back(std::move(mount_info));
++	}
++	close(loop_control_fd);
++
++	if (!success) {
++		Unmount();
++		return false;
++	}
+ 	return true;
+ }
+ 
+ bool twrpApex::Unmount() {
+-	return (PartitionManager.UnMount_By_Path(APEX_BASE, false, MNT_DETACH) == 0);
++	bool success = true;
++	while (!g_apex_mounts.empty()) {
++		const ApexMount& mount_entry = g_apex_mounts.back();
++		if (umount2(mount_entry.mount_point.c_str(), MNT_DETACH) != 0 &&
++				errno != EINVAL && errno != ENOENT) {
++			LOGERR("Unable to unmount %s: %s\n", mount_entry.mount_point.c_str(), strerror(errno));
++			success = false;
++			break;
++		}
++		bool loop_cleared = true;
++		int loop_fd = open(mount_entry.loop_device.c_str(), O_RDWR | O_CLOEXEC);
++		if (loop_fd >= 0) {
++			if (ioctl(loop_fd, LOOP_CLR_FD, 0) != 0 && errno != ENXIO) {
++				LOGERR("Unable to clear loop device %s: %s\n", mount_entry.loop_device.c_str(),
++						strerror(errno));
++				loop_cleared = false;
++				success = false;
++			}
++			close(loop_fd);
++		} else if (errno != ENOENT) {
++			LOGERR("Unable to open loop device %s: %s\n", mount_entry.loop_device.c_str(),
++					strerror(errno));
++			loop_cleared = false;
++			success = false;
++		}
++		if (!loop_cleared)
++			break;
++		if (mount_entry.created_loop_node)
++			unlink(mount_entry.loop_device.c_str());
++		if (mount_entry.created_mount_dir && rmdir(mount_entry.mount_point.c_str()) != 0) {
++			LOGERR("Unable to remove apex mount point %s: %s\n",
++					mount_entry.mount_point.c_str(), strerror(errno));
++			success = false;
++		}
++		g_apex_mounts.pop_back();
++	}
++
++	if (g_apex_flattened_mounted) {
++		if (umount2(APEX_BASE, MNT_DETACH) != 0 && errno != EINVAL && errno != ENOENT) {
++			LOGERR("Unable to unmount flattened apex directory: %s\n", strerror(errno));
++			success = false;
++		} else {
++			g_apex_flattened_mounted = false;
++			android::base::SetProperty("twrp.apex.flattened", "false");
++		}
++	}
++	if (g_apex_base_created && g_apex_mounts.empty() && !g_apex_flattened_mounted) {
++		if (rmdir(APEX_BASE) == 0 || errno == ENOENT)
++			g_apex_base_created = false;
++		else
++			LOGINFO("Unable to remove apex base directory %s: %s\n", APEX_BASE,
++					strerror(errno));
++	}
++	return success;
+ }
+diff --git a/twrpApex.hpp b/twrpApex.hpp
+index b3809dd..e69a848 100755
+--- a/twrpApex.hpp
++++ b/twrpApex.hpp
+@@ -1,4 +1,3 @@
+-
+ #ifndef TWRPAPEX_HPP
+ #define TWRPAPEX_HPP
+ 
+@@ -11,6 +10,7 @@
+ #include <sys/types.h>
+ #include <sys/stat.h>
+ #include <sys/ioctl.h>
++#include <linux/fs.h>
+ #include <linux/loop.h>
+ #include <sys/mount.h>
+ #include <sys/sysmacros.h>
+@@ -31,10 +31,5 @@ class twrpApex {
+ public:
+ 	bool loadApexImages();
+ 	bool Unmount();
+-
+-private:
+-	std::string unzipImage(std::string file);
+-	bool mountApexOnLoopbackDevices(std::vector<std::string> apexFiles);
+-	bool loadApexImage(std::string fileToMount, size_t loop_device_number);
+ };
+ #endif
