@@ -119,7 +119,17 @@ Return<void> BootControl::markBootSuccessful(markBootSuccessful_cb _hidl_cb) {
 
 Return<void> BootControl::setActiveBootSlot(uint32_t slot, setActiveBootSlot_cb _hidl_cb) {
     struct CommandResult cr;
-    if (impl_.SetActiveBootSlot(slot) && SetBootRegionSlot(slot)) {
+    const uint32_t prev = impl_.GetActiveBootSlot();
+    bool ok = impl_.SetActiveBootSlot(slot);
+    if (ok && !SetBootRegionSlot(slot)) {
+        ALOGE("Failed to switch eMMC boot region for slot %u; restoring slot %u",
+              slot, prev);
+        if (!impl_.SetActiveBootSlot(prev)) {
+            ALOGE("Failed to restore active slot %u after boot region error", prev);
+        }
+        ok = false;
+    }
+    if (ok) {
         cr.success = true;
         cr.errMsg = "Success";
     } else {
