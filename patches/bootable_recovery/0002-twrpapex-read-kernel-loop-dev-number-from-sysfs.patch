@@ -1,0 +1,71 @@
+diff --git a/twrpApex.cpp b/twrpApex.cpp
+--- a/twrpApex.cpp
++++ b/twrpApex.cpp
+@@ -4,6 +4,7 @@
+ #include <cctype>
+ #include <cerrno>
+ #include <cstdint>
++#include <cstdio>
+ #include <cstring>
+ #include <string.h>
+ #include <utility>
+@@ -243,16 +244,47 @@
+ 	return ok;
+ }
+ 
++bool ReadLoopSysfsDev(int loop_number, dev_t* dev) {
++	std::string path = "/sys/class/block/loop" + std::to_string(loop_number) + "/dev";
++	int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
++	if (fd < 0) {
++		if (errno != ENOENT)
++			LOGINFO("Unable to open %s: %s\n", path.c_str(), strerror(errno));
++		return false;
++	}
++	char buf[64];
++	ssize_t len = read(fd, buf, sizeof(buf) - 1);
++	int read_errno = errno;
++	close(fd);
++	if (len <= 0) {
++		if (len < 0)
++			LOGINFO("Unable to read %s: %s\n", path.c_str(), strerror(read_errno));
++		return false;
++	}
++	buf[len] = '\0';
++	unsigned int dev_major = 0;
++	unsigned int dev_minor = 0;
++	if (sscanf(buf, "%u:%u", &dev_major, &dev_minor) != 2) {
++		LOGINFO("Unable to parse %s\n", path.c_str());
++		return false;
++	}
++	*dev = makedev(dev_major, dev_minor);
++	return true;
++}
++
+ bool EnsureLoopNode(int loop_number, std::string* loop_device, bool* created_node) {
+ 	if (loop_number < 0) {
+ 		LOGERR("Invalid loop device number %d\n", loop_number);
+ 		return false;
+ 	}
+ 	*loop_device = std::string(LOOP_BLOCK_DEVICE_DIR) + "loop" + std::to_string(loop_number);
++	dev_t expected_dev;
++	if (!ReadLoopSysfsDev(loop_number, &expected_dev)) {
++		expected_dev = makedev(kLoopMajor, static_cast<unsigned int>(loop_number));
++	}
+ 	struct stat st;
+ 	if (lstat(loop_device->c_str(), &st) == 0) {
+-		if (!S_ISBLK(st.st_mode) || major(st.st_rdev) != kLoopMajor ||
+-				minor(st.st_rdev) != static_cast<unsigned int>(loop_number)) {
++		if (!S_ISBLK(st.st_mode) || st.st_rdev != expected_dev) {
+ 			LOGERR("Loop node %s has unexpected device type or number\n", loop_device->c_str());
+ 			return false;
+ 		}
+@@ -263,8 +295,7 @@
+ 		LOGERR("Unable to stat loop device %s: %s\n", loop_device->c_str(), strerror(errno));
+ 		return false;
+ 	}
+-	if (mknod(loop_device->c_str(), S_IFBLK | 0600,
+-			makedev(kLoopMajor, static_cast<unsigned int>(loop_number))) != 0) {
++	if (mknod(loop_device->c_str(), S_IFBLK | 0600, expected_dev) != 0) {
+ 		LOGERR("Unable to create loop device %s: %s\n", loop_device->c_str(), strerror(errno));
+ 		return false;
+ 	}
