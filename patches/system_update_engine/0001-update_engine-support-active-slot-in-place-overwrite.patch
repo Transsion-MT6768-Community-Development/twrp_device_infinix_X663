@@ -1,5 +1,5 @@
 diff --git a/aosp/dynamic_partition_control_android.cc b/aosp/dynamic_partition_control_android.cc
-index 538b57c..e3af8a1 100644
+index 85a34d4..b80504f 100644
 --- a/aosp/dynamic_partition_control_android.cc
 +++ b/aosp/dynamic_partition_control_android.cc
 @@ -184,12 +184,14 @@ bool DynamicPartitionControlAndroid::MapPartitionInternal(
@@ -34,18 +34,16 @@ index 538b57c..e3af8a1 100644
      } else {
        LOG(INFO) << "Skip UnmapUpdateSnapshot(" << target_partition_name
                  << ") because metadata is not mounted";
-@@ -286,7 +292,9 @@ bool DynamicPartitionControlAndroid::UnmapPartitionOnDeviceMapper(
+@@ -286,7 +292,7 @@ bool DynamicPartitionControlAndroid::UnmapPartitionOnDeviceMapper(
  }
  
  bool DynamicPartitionControlAndroid::UnmapAllPartitions() {
--  snapshot_->UnmapAllSnapshots();
-+  if (!active_slot_overwrite_) {
-+    snapshot_->UnmapAllSnapshots();
-+  }
-   if (mapped_devices_.empty()) {
-     return false;
+-  if (ExpectMetadataMounted()) {
++  if (!active_slot_overwrite_ && ExpectMetadataMounted()) {
+     snapshot_->UnmapAllSnapshots();
    }
-@@ -435,6 +443,13 @@ bool DynamicPartitionControlAndroid::PreparePartitionsForUpdate(
+ 
+@@ -445,6 +451,13 @@ bool DynamicPartitionControlAndroid::PreparePartitionsForUpdate(
    if (required_size != nullptr) {
      *required_size = 0;
    }
@@ -59,7 +57,7 @@ index 538b57c..e3af8a1 100644
  
    if (fs_mgr_overlayfs_is_setup()) {
      // Non DAP devices can use overlayfs as well.
-@@ -450,20 +465,40 @@ bool DynamicPartitionControlAndroid::PreparePartitionsForUpdate(
+@@ -460,20 +473,40 @@ bool DynamicPartitionControlAndroid::PreparePartitionsForUpdate(
    TEST_AND_RETURN_FALSE(EnsureMetadataMounted() || IsRecovery());
  
    if (update) {
@@ -105,7 +103,7 @@ index 538b57c..e3af8a1 100644
    }
  
    // Although the current build supports dynamic partitions, the given payload
-@@ -789,6 +824,73 @@ bool DynamicPartitionControlAndroid::EraseSystemOtherAvbFooter(
+@@ -810,6 +843,73 @@ bool DynamicPartitionControlAndroid::EraseSystemOtherAvbFooter(
    return ret;
  }
  
@@ -179,7 +177,7 @@ index 538b57c..e3af8a1 100644
  bool DynamicPartitionControlAndroid::PrepareDynamicPartitionsForUpdate(
      uint32_t source_slot,
      uint32_t target_slot,
-@@ -880,7 +982,8 @@ DynamicPartitionControlAndroid::GetSpaceLimit(bool use_snapshot) {
+@@ -901,7 +1001,8 @@ DynamicPartitionControlAndroid::GetSpaceLimit(bool use_snapshot) {
  bool DynamicPartitionControlAndroid::CheckSuperPartitionAllocatableSpace(
      android::fs_mgr::MetadataBuilder* builder,
      const DeltaArchiveManifest& manifest,
@@ -189,7 +187,7 @@ index 538b57c..e3af8a1 100644
    uint64_t sum_groups = 0;
    for (const auto& group : manifest.dynamic_partition_metadata().groups()) {
      sum_groups += group.size();
-@@ -891,6 +994,17 @@ bool DynamicPartitionControlAndroid::CheckSuperPartitionAllocatableSpace(
+@@ -918,6 +1019,17 @@ bool DynamicPartitionControlAndroid::CheckSuperPartitionAllocatableSpace(
    constexpr const char* fmt =
        "The maximum size of all groups for the target slot (%" PRIu64
        ") has exceeded %sallocatable space for dynamic partitions %" PRIu64 ".";
@@ -207,7 +205,7 @@ index 538b57c..e3af8a1 100644
    switch (GetSpaceLimit(use_snapshot)) {
      case SpaceLimit::ERROR_IF_EXCEEDED_HALF_OF_SUPER: {
        if (sum_groups > half_space) {
-@@ -967,17 +1081,22 @@ std::string DynamicPartitionControlAndroid::GetSuperPartitionName(
+@@ -994,17 +1106,22 @@ std::string DynamicPartitionControlAndroid::GetSuperPartitionName(
  bool DynamicPartitionControlAndroid::UpdatePartitionMetadata(
      MetadataBuilder* builder,
      uint32_t target_slot,
@@ -239,7 +237,7 @@ index 538b57c..e3af8a1 100644
    }
  
    // If applying downgrade from Virtual A/B to non-Virtual A/B, the left-over
-@@ -988,8 +1107,8 @@ bool DynamicPartitionControlAndroid::UpdatePartitionMetadata(
+@@ -1015,8 +1132,8 @@ bool DynamicPartitionControlAndroid::UpdatePartitionMetadata(
    const std::string target_suffix = SlotSuffixForSlotNumber(target_slot);
    DeleteGroupsWithSuffix(builder, target_suffix);
  
@@ -250,7 +248,7 @@ index 538b57c..e3af8a1 100644
  
    // name of partition(e.g. "system") -> size in bytes
    std::map<std::string, uint64_t> partition_sizes;
-@@ -1216,6 +1335,8 @@ DynamicPartitionControlAndroid::GetDynamicPartitionDevice(
+@@ -1243,6 +1360,8 @@ DynamicPartitionControlAndroid::GetDynamicPartitionDevice(
    }
  
    bool force_writable = (slot != current_slot) && !not_in_payload;
@@ -259,14 +257,14 @@ index 538b57c..e3af8a1 100644
    if (MapPartitionOnDeviceMapper(
            super_device, partition_name_suffix, slot, force_writable, device)) {
      return DynamicPartitionDeviceStatus::SUCCESS;
-@@ -1470,6 +1591,9 @@ bool DynamicPartitionControlAndroid::IsDynamicPartition(
+@@ -1480,6 +1599,9 @@ bool DynamicPartitionControlAndroid::IsDynamicPartition(
  }
  
  bool DynamicPartitionControlAndroid::UpdateUsesSnapshotCompression() {
 +  if (active_slot_overwrite_) {
 +    return false;
 +  }
-   return GetVirtualAbFeatureFlag().IsEnabled() &&
+   return GetVirtualAbFeatureFlag().IsEnabled() && ExpectMetadataMounted() &&
           snapshot_->UpdateUsesCompression();
  }
 diff --git a/aosp/dynamic_partition_control_android.h b/aosp/dynamic_partition_control_android.h
@@ -328,7 +326,7 @@ index df91401..aee2d72 100644
  
    DISALLOW_COPY_AND_ASSIGN(DynamicPartitionControlAndroid);
 diff --git a/aosp/sideload_main.cc b/aosp/sideload_main.cc
-index bf015c9..256a9f5 100644
+index 97d5a62..0bc80c9 100644
 --- a/aosp/sideload_main.cc
 +++ b/aosp/sideload_main.cc
 @@ -160,6 +160,8 @@ bool ApplyUpdatePayload(const string& payload,
@@ -520,10 +518,10 @@ index 62a8423..a9a2ced 100644
  
    StartDownloading();
 diff --git a/payload_consumer/delta_performer.cc b/payload_consumer/delta_performer.cc
-index a57169b..a222264 100644
+index 884b8cc..d56783e 100644
 --- a/payload_consumer/delta_performer.cc
 +++ b/payload_consumer/delta_performer.cc
-@@ -631,6 +631,20 @@ bool DeltaPerformer::ParseManifestPartitions(ErrorCode* error) {
+@@ -634,6 +634,20 @@ bool DeltaPerformer::ParseManifestPartitions(ErrorCode* error) {
      partitions_.push_back(partition);
    }
  
