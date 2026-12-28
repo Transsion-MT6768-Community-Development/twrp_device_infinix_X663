@@ -1,0 +1,79 @@
+diff --git a/twrpinstall/install.cpp b/twrpinstall/install.cpp
+index d270d26..1df3fcf 100755
+--- a/twrpinstall/install.cpp
++++ b/twrpinstall/install.cpp
+@@ -263,6 +263,7 @@ int SetUpAbUpdateCommands(const std::string& package, ZipArchiveHandle zip, int
+     android::base::StringPrintf("--offset=%ld", payload_offset),
+     "--headers=" + std::string(payload_properties.begin(), payload_properties.end()),
+     android::base::StringPrintf("--status_fd=%d", status_fd),
++    "--active_slot",
+   };
+   return 0;
+ }
+diff --git a/twrpinstall/installcommand.cpp b/twrpinstall/installcommand.cpp
+index e4e5366..d50eef9 100755
+--- a/twrpinstall/installcommand.cpp
++++ b/twrpinstall/installcommand.cpp
+@@ -251,6 +251,7 @@ abupdate_binary_command(const char* path, int retry_count __unused,
+         "--headers=" + std::string(payload_properties.begin(),
+                                    payload_properties.end()),
+         android::base::StringPrintf("--status_fd=%d", status_fd),
++        "--active_slot",
+     };
+     return INSTALL_SUCCESS;
+ }
+diff --git a/twrpinstall/twinstall.cpp b/twrpinstall/twinstall.cpp
+index 6abccea..fc700f7 100755
+--- a/twrpinstall/twinstall.cpp
++++ b/twrpinstall/twinstall.cpp
+@@ -326,31 +326,27 @@ int TWinstall_zip(const char* path, int* wipe_cache, bool check_for_digest) {
+ 		ZipEntry64 ab_binary_entry;
+ 		if (FindEntry(Zip, ab_binary_name, &ab_binary_entry) == 0) {
+ 			LOGINFO("AB zip\n");
+-			gui_msg(Msg(msg::kHighlight, "flash_ab_inactive=Flashing A/B zip to inactive slot: {1}")(PartitionManager.Get_Active_Slot_Display()=="A"?"B":"A"));
+-			// We need this so backuptool can do its magic
+-			bool system_mount_state = PartitionManager.Is_Mounted_By_Path(PartitionManager.Get_Android_Root_Path());
+-			bool vendor_mount_state = PartitionManager.Is_Mounted_By_Path("/vendor");
+-			PartitionManager.Mount_By_Path(PartitionManager.Get_Android_Root_Path(), false);
+-			PartitionManager.Mount_By_Path("/vendor", false);
+-			TWFunc::copy_file("/system/bin/sh", "/tmp/sh", 0755);
+-			mount("/tmp/sh", "/system/bin/sh", "auto", MS_BIND, NULL);
+-			ret_val = Run_Update_Binary(path, wipe_cache, AB_OTA_ZIP_TYPE);
+-			umount("/system/bin/sh");
+-			unlink("/tmp/sh");
+-			if (!vendor_mount_state)
+-				PartitionManager.UnMount_By_Path("/vendor", false);
+-			if (!system_mount_state)
+-				PartitionManager.UnMount_By_Path(PartitionManager.Get_Android_Root_Path(), false);
+-			if (android::base::GetBoolProperty("ro.virtual_ab.enabled", false)) {
++			gui_msg(Msg(msg::kHighlight, "flash_ab_inactive=Flashing A/B zip to the active slot: {1}")(PartitionManager.Get_Active_Slot_Display()=="A"?"A":"B"));
++			// Active-slot in-place overwrite: do NOT mount the active slot's
++			// /system and /vendor or bind-mount /tmp/sh over /system/bin/sh.
++			// update_engine replaces those logical partitions in place, so any
++			// mounted or mapped active-slot partition would block it.
++			// Unmount apex and all active super partitions, then destroy their
++			// device-mapper nodes before update_engine rewrites the metadata.
++			if (!PartitionManager.Unmap_Super_Devices()) {
++				LOGERR("Unable to unmap active super devices before update.\n");
++				ret_val = INSTALL_ERROR;
++			} else {
+ 				PartitionManager.Unlock_Block_Partitions();
+-				PartitionManager.Prepare_All_Super_Volumes();
+-				gui_warn("mount_vab_partitions=Devices on super may not mount until rebooting recovery.");
++				ret_val = Run_Update_Binary(path, wipe_cache, AB_OTA_ZIP_TYPE);
+ 			}
+-			gui_warn("flash_ab_reboot=To flash additional zips, please reboot recovery to switch to the updated slot.");
+-			DataManager::GetValue(TW_AUTO_REFLASHTWRP_VAR, reflashtwrp);
+-			if (reflashtwrp) {
+-			twrpRepacker repacker;
+-			repacker.Flash_Current_Twrp();
++			if (ret_val == INSTALL_SUCCESS) {
++				DataManager::GetValue(TW_AUTO_REFLASHTWRP_VAR, reflashtwrp);
++				if (reflashtwrp) {
++					twrpRepacker repacker;
++					repacker.Flash_Current_Twrp();
++				}
++				gui_warn("flash_ab_reboot=Reboot recovery before mounting updated super partitions.");
+ 			}
+ 		} else {
+ 			std::string binary_name("ui.xml");
