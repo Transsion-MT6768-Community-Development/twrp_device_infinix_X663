@@ -167,3 +167,15 @@ TW_RECOVERY_ADDITIONAL_RELINK_LIBRARY_FILES += \
 
 TW_EXTERNAL_STORAGE_PATH := "/external_sd"
 TW_EXTERNAL_STORAGE_MOUNT_POINT := "external_sd"
+
+# Fail the build if the platform patches did not apply (vendorsetup.sh runs
+# apply.sh in a child process and cannot stop lunch).
+ifneq ($(shell grep -q -e --active_slot bootable/recovery/twrpinstall/installcommand.cpp 2>/dev/null && echo yes),yes)
+$(error X663: recovery active-slot patch missing, run $(DEVICE_PATH)/patches/apply.sh)
+endif
+ifneq ($(shell grep -q -e SetActiveSlotMode system/update_engine/aosp/sideload_main.cc 2>/dev/null && echo yes),yes)
+$(error X663: update_engine active-slot patch missing, run $(DEVICE_PATH)/patches/apply.sh)
+endif
+ifneq ($(shell grep -q -e 'snapshot_->CancelUpdate' system/update_engine/aosp/dynamic_partition_control_android.cc 2>/dev/null && echo yes),yes)
+$(error X663: update_engine stale-snapshot patch missing, run $(DEVICE_PATH)/patches/apply.sh)
+endif
