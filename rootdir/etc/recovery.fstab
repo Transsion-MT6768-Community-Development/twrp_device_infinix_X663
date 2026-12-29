@@ -7,18 +7,12 @@ system              /system_root  ext4  ro  wait,slotselect,logical
 system_ext          /system_ext   ext4  ro  wait,slotselect,logical
 product             /product      ext4  ro  wait,slotselect,logical
 vendor              /vendor       ext4  ro  wait,slotselect,logical
-odm                 /odm          ext4  ro  wait,slotselect,logical
-odm_dlkm            /odm_dlkm     ext4  ro  wait,slotselect,logical
-vendor_dlkm         /vendor_dlkm  ext4  ro  wait,slotselect,logical
 
 # Dynamic partition images
 /dev/block/mapper/system      /system_image      emmc  defaults  defaults,slotselect,backup,flashimg,display="System Image"
 /dev/block/mapper/system_ext  /system_ext_image  emmc  defaults  defaults,slotselect,backup,flashimg,display="System_ext Image"
 /dev/block/mapper/product     /product_image     emmc  defaults  defaults,slotselect,backup,flashimg,display="Product Image"
 /dev/block/mapper/vendor      /vendor_image      emmc  defaults  defaults,slotselect,backup,flashimg,display="Vendor Image"
-/dev/block/mapper/odm         /odm_image         emmc  defaults  defaults,slotselect,backup,flashimg,display="ODM Image"
-/dev/block/mapper/odm_dlkm    /odm_dlkm_image    emmc  defaults  defaults,slotselect,backup,flashimg,display="ODM DLKM Image"
-/dev/block/mapper/vendor_dlkm /vendor_dlkm_image emmc  defaults  defaults,slotselect,backup,flashimg,display="Vendor DLKM Image"
 
 # Boot images
 /dev/block/by-name/boot         /boot         emmc  defaults  defaults,slotselect,backup,flashimg
