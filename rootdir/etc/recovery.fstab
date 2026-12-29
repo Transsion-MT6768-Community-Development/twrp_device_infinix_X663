@@ -39,4 +39,5 @@ vendor              /vendor       ext4  ro  wait,slotselect,logical
 
 # Removable storage
 /dev/block/mmcblk1p1  /external_sd  auto  defaults  removable,storage
-/dev/block/sda1       /usb_otg      auto  defaults  removable,storage
+/devices/platform/externdevice*  auto  auto  defaults  removable,storage
+/devices/platform/mt_usb*        auto  vfat  defaults  removable,storage
