@@ -1,0 +1,19 @@
+diff --git a/aosp/dynamic_partition_control_android.cc b/aosp/dynamic_partition_control_android.cc
+index b80504f..507ba6d 100644
+--- a/aosp/dynamic_partition_control_android.cc
++++ b/aosp/dynamic_partition_control_android.cc
+@@ -880,6 +880,14 @@ bool DynamicPartitionControlAndroid::PrepareActiveSlotForUpdate(
+ 
+   const std::string active_suffix = SlotSuffixForSlotNumber(current_slot);
+ 
++  // An earlier sideload or OTA can leave Virtual A/B snapshot state behind in
++  // /metadata/ota. First-stage init would overlay those stale snapshots on top
++  // of the partitions written below, so cancel it first. CancelUpdate() fails
++  // during an unfinished merge, which correctly aborts the install.
++  if (GetVirtualAbFeatureFlag().IsEnabled() && ExpectMetadataMounted()) {
++    TEST_AND_RETURN_FALSE(snapshot_->CancelUpdate());
++  }
++
+   // Unmap and drop every active-slot logical partition from every group,
+   // including partitions in the non-removable "default" group (product_a and
+   // system_ext_a on this device). DeleteGroupsWithSuffix cannot remove the
