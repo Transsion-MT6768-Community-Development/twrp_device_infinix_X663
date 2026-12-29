@@ -326,19 +326,29 @@ index df91401..aee2d72 100644
  
    DISALLOW_COPY_AND_ASSIGN(DynamicPartitionControlAndroid);
 diff --git a/aosp/sideload_main.cc b/aosp/sideload_main.cc
-index 97d5a62..0bc80c9 100644
+index 97d5a62..faa547e 100644
 --- a/aosp/sideload_main.cc
 +++ b/aosp/sideload_main.cc
-@@ -160,6 +160,8 @@ bool ApplyUpdatePayload(const string& payload,
+@@ -124,7 +124,8 @@ bool ApplyUpdatePayload(const string& payload,
+                         int64_t payload_offset,
+                         int64_t payload_size,
+                         const vector<string>& headers,
+-                        int64_t status_fd) {
++                        int64_t status_fd,
++                        bool active_slot) {
+   brillo::BaseMessageLoop loop;
+   loop.SetAsCurrent();
+ 
+@@ -160,6 +161,8 @@ bool ApplyUpdatePayload(const string& payload,
                                            hardware.get(),
                                            nullptr);
    update_attempter.Init();
-+  if (FLAGS_active_slot)
++  if (active_slot)
 +    update_attempter.SetActiveSlotMode(true);
  
    TEST_AND_RETURN_FALSE(update_attempter.ApplyPayload(
        payload, payload_offset, payload_size, headers, nullptr));
-@@ -185,6 +187,11 @@ int main(int argc, char** argv) {
+@@ -185,6 +188,11 @@ int main(int argc, char** argv) {
                  "",
                  "A list of key-value pairs, one element of the list per line.");
    DEFINE_int64(status_fd, -1, "A file descriptor to notify the update status.");
@@ -350,6 +360,19 @@ index 97d5a62..0bc80c9 100644
  
    chromeos_update_engine::Terminator::Init();
    chromeos_update_engine::SetupLogging(true /* stderr */, false /* file */);
+@@ -198,8 +206,10 @@ int main(int argc, char** argv) {
+   vector<string> headers = base::SplitString(
+       FLAGS_headers, "\n", base::KEEP_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
+ 
+-  if (!chromeos_update_engine::ApplyUpdatePayload(
+-          FLAGS_payload, FLAGS_offset, FLAGS_size, headers, FLAGS_status_fd))
++  if (!chromeos_update_engine::ApplyUpdatePayload(FLAGS_payload, FLAGS_offset,
++                                                  FLAGS_size, headers,
++                                                  FLAGS_status_fd,
++                                                  FLAGS_active_slot))
+     return 1;
+ 
+   return 0;
 diff --git a/aosp/update_attempter_android.cc b/aosp/update_attempter_android.cc
 index 4636c43..e44c537 100644
 --- a/aosp/update_attempter_android.cc
