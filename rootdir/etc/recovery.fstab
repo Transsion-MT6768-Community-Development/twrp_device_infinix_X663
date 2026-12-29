@@ -30,6 +30,14 @@ vendor              /vendor       ext4  ro  wait,slotselect,logical
 # Persist
 /dev/block/by-name/persist  /persist        ext4  noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc  wait,check,display="Persist"
 
+# Per-device calibration and IMEI data: back up once, keep them safe
+/dev/block/by-name/nvram     /nvram     emmc  defaults  backup,display="NVRAM"
+/dev/block/by-name/nvdata    /nvdata    emmc  defaults  backup,display="NVData"
+/dev/block/by-name/nvcfg     /nvcfg     emmc  defaults  backup,display="NVCfg"
+/dev/block/by-name/protect1  /protect1  emmc  defaults  backup,display="Protect1"
+/dev/block/by-name/protect2  /protect2  emmc  defaults  backup,display="Protect2"
+/dev/block/by-name/proinfo   /proinfo   emmc  defaults  backup,display="ProInfo"
+
 # Metadata
 /dev/block/by-name/md_udc  /metadata  ext4  noatime,nosuid,nodev,discard  wait,check,formattable
 
