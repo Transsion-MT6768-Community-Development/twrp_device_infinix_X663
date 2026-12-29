@@ -28,8 +28,7 @@ vendor              /vendor       ext4  ro  wait,slotselect,logical
 /dev/block/by-name/misc    /misc    emmc  defaults  defaults
 
 # Persist
-/dev/block/by-name/persist  /persist        ext4  noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc  wait,check,backup,display="Persist"
-/dev/block/by-name/persist  /persist_image  emmc  defaults  backup,flashimg,display="Persist Image"
+/dev/block/by-name/persist  /persist        ext4  noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc  wait,check,display="Persist"
 
 # Metadata
 /dev/block/by-name/md_udc  /metadata  ext4  noatime,nosuid,nodev,discard  wait,check,formattable
