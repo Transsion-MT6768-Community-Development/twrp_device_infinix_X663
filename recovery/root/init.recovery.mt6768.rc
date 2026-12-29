@@ -177,6 +177,16 @@ service charger /system/bin/charger
     disabled
 
 # MTP+ADB configfs bind
+service x663-twrp-boot-success /system/bin/sh /system/bin/x663-twrp-boot-success.sh
+    user root
+    group root system
+    seclabel u:r:recovery:s0
+    oneshot
+    disabled
+
+on property:ro.twrp.boot=1
+    start x663-twrp-boot-success
+
 on property:sys.usb.config=mtp,adb && property:sys.usb.ffs.ready=1 && property:sys.usb.ffs.mtp.ready=1 && property:sys.usb.configfs=1
     write /config/usb_gadget/g1/idVendor 0x0E8D
     write /config/usb_gadget/g1/idProduct 0x201D
