@@ -141,7 +141,7 @@ TW_BRIGHTNESS_PATH := "/sys/class/leds/lcd-backlight/brightness"
 TW_MAX_BRIGHTNESS := 255
 
 TW_THEME := portrait_hdpi
-TW_DEVICE_VERSION := x663-20261216
+TW_DEVICE_VERSION := x663-$(shell date -u +%Y%m%d)
 TW_INCLUDE_NTFS_3G := true
 TW_INCLUDE_FASTBOOTD := true
 TW_INCLUDE_RESETPROP := true
