@@ -5,6 +5,7 @@
 /dev/mobicore             u:object_r:mobicore_device:s0
 /dev/mobicore-user        u:object_r:mobicore_device:s0
 /dev/t-base-tui           u:object_r:mobicore_device:s0
+/dev/ut_keymaster         u:object_r:mobicore_device:s0
 
 # Trustonic SFS storage
 /persist(/.*)?           u:object_r:x663_persist_file:s0
