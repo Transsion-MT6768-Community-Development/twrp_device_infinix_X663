@@ -122,7 +122,7 @@ on post-fs-data
     start vendor.keymaster-4-1-trustonic
     start vendor.gatekeeper-1-0
 
-service mobicore /system/bin/mcDriverDaemon --sfs-reformat --P1 /mnt/vendor/persist/mcRegistry \
+service mobicore /system/bin/mcDriverDaemon --P1 /mnt/vendor/persist/mcRegistry \
 	-p /system/etc/mcRegistry \
 	-r /system/etc/mcRegistry/06090000000000000000000000000000.drbin \
 	-r /system/etc/mcRegistry/020f0000000000000000000000000000.drbin \
