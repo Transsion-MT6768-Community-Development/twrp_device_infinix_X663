@@ -11,19 +11,19 @@ on property:persist.vendor.mtk.pl_lnk=1
     symlink /dev/block/by-name/lk2 /dev/block/by-name/bootloader2
 
 on property:persist.vendor.mtk.boot0_linka=1
-    symlink /dev/block/sda /dev/block/mmcblk0boot0
+    symlink /dev/block/mmcblk0boot0 /dev/block/sda
 
 on property:persist.vendor.mtk.boot0_linkb=1
-    symlink /dev/block/sdb /dev/block/mmcblk0boot0
+    symlink /dev/block/mmcblk0boot0 /dev/block/sdb
 
 on property:persist.vendor.mtk.boot0_linkc=1
-    symlink /dev/block/sdc /dev/block/mmcblk0boot0
+    symlink /dev/block/mmcblk0boot0 /dev/block/sdc
 
 on property:persist.vendor.mtk.boot1_linka=1
-    symlink /dev/block/sda /dev/block/mmcblk0boot1
+    symlink /dev/block/mmcblk0boot1 /dev/block/sda
 
 on property:persist.vendor.mtk.boot1_linkb=1
-    symlink /dev/block/sdb /dev/block/mmcblk0boot1
+    symlink /dev/block/mmcblk0boot1 /dev/block/sdb
 
 on property:persist.vendor.mtk.boot1_linkc=1
-    symlink /dev/block/sdc /dev/block/mmcblk0boot1
+    symlink /dev/block/mmcblk0boot1 /dev/block/sdc
