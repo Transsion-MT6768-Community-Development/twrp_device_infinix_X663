@@ -108,6 +108,7 @@ on post-fs
     chown system system /persist
     chmod 0771 /persist
     mkdir /persist/mcRegistry 0771 system system
+    mkdir /persist/mcRegistry/TbStorage 0771 system system
     mkdir /persist/paytrigger 0777 system system
     chown system system /persist/paytrigger
     chmod 0777 /persist/paytrigger
@@ -123,6 +124,7 @@ on post-fs-data
     start vendor.gatekeeper-1-0
 
 service mobicore /system/bin/mcDriverDaemon --P1 /mnt/vendor/persist/mcRegistry \
+	-p /mnt/vendor/persist/mcRegistry \
 	-p /system/etc/mcRegistry \
 	-r /system/etc/mcRegistry/06090000000000000000000000000000.drbin \
 	-r /system/etc/mcRegistry/020f0000000000000000000000000000.drbin \
