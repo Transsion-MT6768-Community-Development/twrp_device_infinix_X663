@@ -22,8 +22,8 @@ apply_dir() {
         return 0
     fi
 
-    # Copy every file touched by this patch series into a scratch tree so an
-    # already-applied series can be verified by reverse-applying newest first.
+    # Copy every file touched by this patch series into a scratch tree so the
+    # applied patch prefix can be verified by reverse-applying newest first.
     local tmp
     tmp="$(mktemp -d)" || exit 1
     local entry rel
@@ -42,26 +42,45 @@ apply_dir() {
         done < <(git -C "${src}" apply --numstat -z "${p}" 2>/dev/null)
     done
 
-    local series_applied=1
+    local -a applied=()
     local i
     for (( i=${#patches[@]}-1; i>=0; i-- )); do
-        if ! git -C "${tmp}" apply -R "${patches[$i]}" 2>/dev/null; then
-            series_applied=0
-            break
+        applied[$i]=0
+        if git -C "${tmp}" apply -R "${patches[$i]}" 2>/dev/null; then
+            applied[$i]=1
         fi
     done
     rm -rf "${tmp}"
 
-    if [ "${series_applied}" -eq 1 ]; then
-        for p in "${patches[@]}"; do
-            echo "already applied $(basename "${p}")"
-        done
-        return 0
-    fi
+    local applied_prefix=0
+    while [ "${applied_prefix}" -lt "${#patches[@]}" ] && [ "${applied[${applied_prefix}]}" -eq 1 ]; do
+        applied_prefix=$((applied_prefix + 1))
+    done
+    local prefix_only=1
+    for (( i=applied_prefix; i<${#patches[@]}; i++ )); do
+        if [ "${applied[$i]}" -eq 1 ]; then
+            prefix_only=0
+            break
+        fi
+    done
 
     local name
-    for p in "${patches[@]}"; do
+    for (( i=0; i<${#patches[@]}; i++ )); do
+        p="${patches[$i]}"
         name="$(basename "${p}")"
+        if [ "${prefix_only}" -eq 1 ]; then
+            if [ "${i}" -lt "${applied_prefix}" ]; then
+                echo "already applied ${name}"
+                continue
+            fi
+            if git -C "${src}" apply --check "${p}" 2>/dev/null; then
+                git -C "${src}" apply "${p}" || exit 1
+                echo "applied ${name}"
+                continue
+            fi
+            echo "apply.sh: cannot apply ${name} in ${src}" >&2
+            exit 1
+        fi
         if git -C "${src}" apply --check "${p}" 2>/dev/null; then
             git -C "${src}" apply "${p}" || exit 1
             echo "applied ${name}"
