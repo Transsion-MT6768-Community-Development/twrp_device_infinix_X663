@@ -1,0 +1,37 @@
+diff --git a/etc/init.recovery.usb.rc b/etc/init.recovery.usb.rc
+index 8ef20e0..1955baf 100644
+--- a/etc/init.recovery.usb.rc
++++ b/etc/init.recovery.usb.rc
+@@ -1,4 +1,4 @@
+-on fs
++on fs && property:sys.usb.configfs=0
+     write /sys/class/android_usb/android0/enable 0
+     write /sys/class/android_usb/android0/idVendor 18D1
+     write /sys/class/android_usb/android0/idProduct D001
+@@ -8,22 +8,22 @@ on fs
+     write /sys/class/android_usb/android0/iProduct ${ro.product.model}
+     write /sys/class/android_usb/android0/iSerial ${ro.serialno}
+ 
+-on property:sys.usb.config=none
++on property:sys.usb.config=none && property:sys.usb.configfs=0
+     write /sys/class/android_usb/android0/enable 0
+     write /sys/class/android_usb/android0/bDeviceClass 0
+ 
+-on property:sys.usb.config=mass_storage,adb
++on property:sys.usb.config=mass_storage,adb && property:sys.usb.configfs=0
+     write /sys/class/android_usb/android0/enable 0
+     write /sys/class/android_usb/android0/functions ${sys.usb.config}
+     write /sys/class/android_usb/android0/enable 1
+ 
+-on property:sys.usb.config=mtp,adb
++on property:sys.usb.config=mtp,adb && property:sys.usb.configfs=0
+     write /sys/class/android_usb/android0/enable 0
+     write /sys/class/android_usb/android0/functions ${sys.usb.config}
+     write /sys/class/android_usb/android0/enable 1
+     start adbd
+ 
+-on property:sys.usb.config=adb
++on property:sys.usb.config=adb && property:sys.usb.configfs=0
+     write /sys/class/android_usb/android0/enable 0
+     write /sys/class/android_usb/android0/functions ${sys.usb.config}
+     write /sys/class/android_usb/android0/enable ${service.adb.root}
