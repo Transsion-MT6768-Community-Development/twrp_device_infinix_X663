@@ -40,7 +40,8 @@ BOARD_BOOT_HEADER_VERSION := 3
 BOARD_KERNEL_IMAGE_NAME := Image.gz
 BOARD_KERNEL_PAGESIZE := 4096
 BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2 androidboot.hardware=mt6768 \
-    androidboot.init_fatal_reboot_target=recovery
+    androidboot.init_fatal_reboot_target=recovery \
+    earlycon=mtk8250,0x11002000
 
 # Recovery ramdisk
 BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
