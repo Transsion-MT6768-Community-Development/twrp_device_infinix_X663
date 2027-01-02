@@ -121,7 +121,6 @@ TW_USE_SYSFS_VIBRATOR := true
 TW_NO_HAPTICS := true
 TW_CUSTOM_BATTERY_PATH := "/sys/class/power_supply/battery"
 TW_DEFAULT_BRIGHTNESS := 128
-TW_SECONDARY_BRIGHTNESS_PATH := "/sys/class/leds/lcd-backlight/max_brightness"
 TW_USE_MODEL_HARDWARE_ID_FOR_DEVICE_ID := true
 TW_DEFAULT_LANGUAGE := en
 TW_EXCLUDE_TWRPAPP := true
